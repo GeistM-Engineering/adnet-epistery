@@ -567,20 +567,22 @@ export default class CampaignProps extends Component {
 
   async addBudget() {
     const c = this.campaign;
+    // POL is the amount entered; the price is only for the USD gloss, so an
+    // unavailable price no longer blocks the operation — it just drops the hint.
     const price = await polUsd();
-    if (!price) return window.toast?.error('The POL price is unavailable right now, so a USD amount cannot be converted. Try again shortly.');
-    const input = await window.popup.prompt('Add budget — amount in USD', {
-      placeholder: 'e.g. 50',
+    const input = await window.popup.prompt('Add budget — amount in POL', {
+      placeholder: 'e.g. 25',
       ok: 'Continue',
-      validate: (v) => (Number(v) > 0 ? null : 'Enter a positive USD amount'),
+      validate: (v) => (Number(v) > 0 ? null : 'Enter a positive POL amount'),
     });
     if (input == null) return;
-    const usd = Number(input);
-    const wei = polToWei(usd / price);
+    const wei = polToWei(Number(input));
     if (!(await this._treasuryCovers(wei))) return;
+    const pol = weiToPol(wei);
+    const gloss = fmtUsd(pol, price);
     return this._pay('Add budget',
-      `Add $${usd} (${fmtPol(weiToPol(wei), 3)}) from this identity's treasury to ${esc(c.name)}? This device signs; the identity pays, the device pays the gas.`,
-      'budget', wei, (step) => addBudget(this.context.ctx, c.contractAddress, wei, step), { usd });
+      `Add ${fmtPol(pol, 3)}${gloss ? ` (${gloss})` : ''} from this identity's treasury to ${esc(c.name)}? This device signs; the identity pays, the device pays the gas.`,
+      'budget', wei, (step) => addBudget(this.context.ctx, c.contractAddress, wei, step), price ? { usd: pol * price } : {});
   }
 
   withdraw() {
